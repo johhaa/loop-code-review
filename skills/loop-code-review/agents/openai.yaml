@@ -1,0 +1,4 @@
+interface:
+  display_name: "Loop Code Review"
+  short_description: "Findings-based independent code review"
+  default_prompt: "Use $loop-code-review to independently review the current task changes and return actionable findings without numeric scoring."
