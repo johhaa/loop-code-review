@@ -8,27 +8,38 @@ description: Run a risk-based independent review of task-scoped active git chang
 ## Workflow
 
 1. Inspect `git status --short`, staged and unstaged diffs, and task-owned
-   untracked files. Define the task, acceptance criteria, included paths or
-   hunks, and unrelated changes to exclude.
+   untracked files. Define the task, acceptance criteria, task-owned paths and,
+   in mixed files, task-owned hunks. List unrelated paths or hunks to exclude.
+   If ownership cannot be established without guessing, return `BLOCKED` rather
+   than reviewing unrelated work.
 2. Confirm scope-appropriate validation is green before review. Fix red
    validation in the implementation context instead of spending a reviewer pass.
 3. Start one independent read-only reviewer without parent conversation history.
    Use balanced capability for medium risk and the strongest practical
    capability for high-risk security, permissions, deletion, constraints, or
    data-integrity work when model selection is available.
-4. Give the reviewer only a self-contained task prompt. Include repository path,
-   expected behavior, acceptance criteria, review scope, exclusions, and relevant
+4. Record the current task-scoped diff as the review snapshot. Give the reviewer
+   only a self-contained task prompt: repository path, expected behavior,
+   acceptance criteria, included paths or hunks, exclusions, and relevant
    validation results. Exclude implementation rationale, suspected issues, prior
    findings, and parent conclusions.
 5. Adjudicate findings rather than obeying them blindly. Fix confirmed issues,
    document rejected findings with repository evidence, and rerun the smallest
-   affected validation.
-6. Request one fresh independent pass only after meaningful fixes or when a
-   high-risk disagreement remains genuinely unresolved. Stop when validation is
-   green and no confirmed blocking findings remain.
+   affected validation. Before acting on a finding, confirm that its cited code
+   remains in the current task scope and its scenario still reproduces.
+6. Use at most two independent reviewer passes by default: one initial pass and
+   one fresh pass after meaningful fixes. Do not request another pass after a
+   rejected, stale, duplicate, or preference-level finding unless code, tests,
+   validation evidence, or task scope changed materially. Exceed this limit only
+   when the user explicitly requests persistence or a confirmed high-risk issue
+   remains unresolved.
 
 Preserve unrelated worktree changes. Reviewers must not edit, stage, commit,
 reset, stash, or push.
+
+If task-scoped changes move after a reviewer starts, discard that review verdict.
+Do not use it for acceptance or further fixes. Revalidate the current state and
+request a fresh pass only when another review is needed.
 
 ## Review Contract
 
@@ -41,6 +52,10 @@ Require findings first, limited to regressions introduced by the scoped task:
 
 Each finding must include a file and line, user or system impact, and concrete
 evidence. Do not report pre-existing issues unless the task makes them worse.
+
+Report a maintainability concern only when a specific symbol, control flow, or
+invariant cannot be reconstructed after reasonable local inspection and this
+creates a concrete risk for a future change, diagnosis, or extension.
 
 Prefer minimal task-scoped correctness over architectural improvement. Do not
 propose refactoring, new abstractions, dependency changes, generalized
@@ -58,6 +73,10 @@ For every blocking finding, identify the violated acceptance criterion or
 invariant, give a reproducible scenario, explain why existing tests do not catch
 it, and suggest the minimal task-scoped fix. Do not expand task scope to improve
 code that already satisfies its acceptance criteria and relevant invariants.
+
+Treat a missing or weak test as a `P0`-`P2` finding only when it leaves a
+concrete changed behavior, invariant, permission rule, or failure path
+unprotected. Do not request tests solely to raise coverage or polish test style.
 
 Require one test assessment: `ADEQUATE`, `GAPS_FOUND`, or `NOT_APPLICABLE`.
 `GAPS_FOUND` must name the missing scenario and becomes blocking only when it is
@@ -84,10 +103,13 @@ Included files/hunks: <scope>
 Excluded active changes: <exclusions>
 Validation: <commands and results>
 
-Inspect relevant neighboring code. Report only regressions introduced by this
-task. Return findings first as P0-P3 with file/line, impact, and evidence. Then
-report Tests: ADEQUATE, GAPS_FOUND, or NOT_APPLICABLE. End with Verdict: ACCEPT,
-CHANGES_REQUIRED, or BLOCKED and a short reason. Do not give numeric scores.
+Inspect `git status` and the scoped diff before reviewing. If the task-scoped
+changes move before you finish, return `BLOCKED` with reason `STALE_REVIEW`;
+do not report a verdict for the earlier state. Inspect relevant neighboring code.
+Report only regressions introduced by this task. Return findings first as P0-P3
+with file/line, impact, and evidence. Then report Tests: ADEQUATE, GAPS_FOUND,
+or NOT_APPLICABLE. End with Verdict: ACCEPT, CHANGES_REQUIRED, or BLOCKED and a
+short reason. Do not give numeric scores.
 
 Prefer minimal task-scoped correctness over architectural improvement. Limit
 investigation to changed code and its direct callers, consumers, invariants,
@@ -97,6 +119,11 @@ changes, or speculative hardening without a concrete P0-P2 regression. Report
 at most five findings and omit P3 unless explicitly requested. For every P0-P2
 finding, identify the violated acceptance criterion or invariant, a
 reproducible scenario, why existing tests miss it, and the minimal scoped fix.
+Report a maintainability concern only for a specific unreconstructable symbol,
+flow, or invariant that creates a concrete future change, diagnosis, or
+extension risk. Treat a missing or weak test as P0-P2 only when it leaves a
+concrete changed behavior, invariant, permission rule, or failure path
+unprotected; do not request coverage or test-style polish by itself.
 If no P0-P2 issue has reproducible evidence, return ACCEPT.
 ```
 

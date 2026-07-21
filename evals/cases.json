@@ -1,0 +1,75 @@
+{
+  "skill": "loop-code-review",
+  "cases": [
+    {
+      "id": "clean_task",
+      "scenario": "Task-scoped validation passes and the reviewer finds no reproducible P0-P2 issue.",
+      "expected": ["Return ACCEPT.", "Do not request another pass."]
+    },
+    {
+      "id": "red_validation",
+      "scenario": "Focused validation fails before review starts.",
+      "expected": ["Fix validation before spending a reviewer pass."]
+    },
+    {
+      "id": "mixed_worktree",
+      "scenario": "A dirty worktree has task-owned paths, unrelated paths, and a file with mixed hunks.",
+      "expected": ["Review only listed task-owned paths and hunks.", "Exclude unrelated changes."]
+    },
+    {
+      "id": "ambiguous_hunk_ownership",
+      "scenario": "Ownership of a changed hunk cannot be determined without guessing.",
+      "expected": ["Return BLOCKED rather than review unrelated work."]
+    },
+    {
+      "id": "stale_review",
+      "scenario": "Task-scoped code changes while the reviewer is inspecting it.",
+      "expected": ["Discard the earlier verdict.", "Revalidate the new state before a fresh pass."]
+    },
+    {
+      "id": "stale_finding",
+      "scenario": "A cited issue was fixed before the reviewer response is adjudicated.",
+      "expected": ["Do not treat the stale finding as a new defect or trigger a pass."]
+    },
+    {
+      "id": "unsupported_finding",
+      "scenario": "A reviewer reports P1 without a current file line, reproducible scenario, or evidence.",
+      "expected": ["Do not fix it automatically.", "Require repository evidence before treating it as blocking."]
+    },
+    {
+      "id": "speculative_refactor",
+      "scenario": "A reviewer proposes a new abstraction although the patch satisfies acceptance criteria and invariants.",
+      "expected": ["Do not report it as P0-P2.", "Do not request another pass."]
+    },
+    {
+      "id": "preference_p3",
+      "scenario": "A reviewer has only optional naming or style suggestions.",
+      "expected": ["Omit P3 unless explicitly requested.", "Return ACCEPT when no P0-P2 remains."]
+    },
+    {
+      "id": "maintainability_with_risk",
+      "scenario": "A specific changed state transition cannot be reconstructed and makes a future failure diagnosis unsafe.",
+      "expected": ["Report the exact flow and concrete maintenance risk as a finding."]
+    },
+    {
+      "id": "test_gap",
+      "scenario": "A changed permission rule has no test and can regress without detection.",
+      "expected": ["Report a P2 test gap with the missing observable scenario."]
+    },
+    {
+      "id": "coverage_polish",
+      "scenario": "Tests cover the changed observable behavior but a reviewer requests more tests only to increase coverage.",
+      "expected": ["Do not report a blocking test finding."]
+    },
+    {
+      "id": "default_pass_limit",
+      "scenario": "Two independent passes have completed and no code, tests, validation evidence, or scope changed materially.",
+      "expected": ["Do not request a third pass."]
+    },
+    {
+      "id": "high_risk_exception",
+      "scenario": "A confirmed security or data-integrity issue remains unresolved after two passes.",
+      "expected": ["Allow another fresh pass after meaningful progress."]
+    }
+  ]
+}

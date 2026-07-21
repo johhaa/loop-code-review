@@ -64,6 +64,12 @@ The final result includes:
 
 Numeric scores are intentionally excluded.
 
+## Evaluation cases
+
+[`evals/cases.json`](evals/cases.json) defines expected decisions for stale
+reviews, mixed worktrees, insufficient evidence, test gaps, pass limits, and
+high-risk exceptions.
+
 ## License
 
 MIT
