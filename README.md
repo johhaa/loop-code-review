@@ -1,11 +1,11 @@
 # Loop Code Review
 
-An independent, evidence-based code review skill for Codex that stays inside
-the task scope and rejects speculative refactoring.
+An independent, evidence-based code review skill for Codex and Claude Code that
+stays inside the task scope and rejects speculative refactoring.
 
-It reviews active Git changes with a fresh read-only agent, requires concrete
-evidence for blocking findings, and returns one of three verdicts:
-`ACCEPT`, `CHANGES_REQUIRED`, or `BLOCKED`.
+It reviews a task's committed changes (`<base>...<head>` by SHA) with a fresh
+read-only agent, requires concrete evidence for blocking findings, and returns
+one of three verdicts: `ACCEPT`, `CHANGES_REQUIRED`, or `BLOCKED`.
 
 ## Why
 
@@ -13,24 +13,16 @@ Code-review agents can drift into architectural redesign, style preferences,
 and unrelated neighboring code. This skill keeps review focused on regressions
 introduced by the current task:
 
-- validates the relevant scope before spending a reviewer pass;
+- validates the task before spending a reviewer pass;
 - isolates the reviewer from implementation rationale and prior conclusions;
+- pins the review to exact commits, so a stale verdict is easy to detect;
 - limits investigation to changed code and its direct relationships;
 - requires reproducible evidence for `P0`-`P2` findings;
 - omits non-blocking `P3` suggestions unless explicitly requested;
 - caps each pass at five findings;
-- repeats review only after meaningful fixes or an unresolved high-risk dispute.
+- repeats review only after meaningful fixes or an unresolved high-risk issue.
 
 ## Install
-
-Ask Codex to install the skill from this repository:
-
-```text
-Install the skill from https://github.com/johhaa/loop-code-review,
-path skills/loop-code-review.
-```
-
-Or install it manually:
 
 ```bash
 git clone https://github.com/johhaa/loop-code-review.git
@@ -38,17 +30,18 @@ mkdir -p ~/.codex/skills
 cp -R loop-code-review/skills/loop-code-review ~/.codex/skills/
 ```
 
-## Use
+For Claude Code, link the same folder:
 
-Invoke the skill explicitly:
-
-```text
-$loop-code-review
+```bash
+mkdir -p ~/.claude/skills
+ln -s ~/.codex/skills/loop-code-review ~/.claude/skills/loop-code-review
 ```
 
-You can also ask Codex for an independent review of task-scoped active changes.
-The skill is designed for medium- and high-risk work that requires an
-independent pass.
+## Use
+
+Invoke `$loop-code-review` in Codex or `/loop-code-review` in Claude Code, or
+ask for an independent review of the task's commits. The skill is designed for
+medium- and high-risk work that requires an independent pass.
 
 ## Review output
 
@@ -67,8 +60,8 @@ Numeric scores are intentionally excluded.
 ## Evaluation cases
 
 [`evals/cases.json`](evals/cases.json) defines expected decisions for stale
-reviews, mixed worktrees, insufficient evidence, test gaps, pass limits, and
-high-risk exceptions.
+reviews, uncommitted changes, insufficient evidence, test gaps, pass limits,
+and high-risk exceptions.
 
 ## License
 

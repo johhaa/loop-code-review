@@ -1,133 +1,74 @@
 ---
 name: loop-code-review
-description: Run a risk-based independent review of task-scoped active git changes. Use when the user invokes `/loop-code-review` or `$loop-code-review`, asks for an independent sub-agent code review, or repository instructions require review for medium- or high-risk changes. Return actionable findings and an `ACCEPT`, `CHANGES_REQUIRED`, or `BLOCKED` verdict without numeric scoring; repeat only after meaningful fixes.
+description: Run a risk-based independent review of a task's committed changes (`<base>...<head>`). Use when the user invokes `/loop-code-review` or `$loop-code-review`, asks for an independent sub-agent code review, or repository instructions require review for medium- or high-risk changes. Return actionable findings and an `ACCEPT`, `CHANGES_REQUIRED`, or `BLOCKED` verdict without numeric scoring; repeat only after meaningful fixes.
 ---
 
 # Loop Code Review
 
 ## Workflow
 
-1. Inspect `git status --short`, staged and unstaged diffs, and task-owned
-   untracked files. Define the task, acceptance criteria, task-owned paths and,
-   in mixed files, task-owned hunks. List unrelated paths or hunks to exclude.
-   If ownership cannot be established without guessing, return `BLOCKED` rather
-   than reviewing unrelated work.
-2. Confirm scope-appropriate validation is green before review. Fix red
-   validation in the implementation context instead of spending a reviewer pass.
-3. Start one independent read-only reviewer without parent conversation history.
-   Use balanced capability for medium risk and the strongest practical
-   capability for high-risk security, permissions, deletion, constraints, or
-   data-integrity work when model selection is available.
-4. Record the current task-scoped diff as the review snapshot. Give the reviewer
-   only a self-contained task prompt: repository path, expected behavior,
-   acceptance criteria, included paths or hunks, exclusions, and relevant
-   validation results. Exclude implementation rationale, suspected issues, prior
-   findings, and parent conclusions.
-5. Adjudicate findings rather than obeying them blindly. Fix confirmed issues,
-   document rejected findings with repository evidence, and rerun the smallest
-   affected validation. Before acting on a finding, confirm that its cited code
-   remains in the current task scope and its scenario still reproduces.
-6. Use at most two independent reviewer passes by default: one initial pass and
-   one fresh pass after meaningful fixes. Do not request another pass after a
-   rejected, stale, duplicate, or preference-level finding unless code, tests,
-   validation evidence, or task scope changed materially. Exceed this limit only
-   when the user explicitly requests persistence or a confirmed high-risk issue
-   remains unresolved.
+1. Commit the task's changes. The review snapshot is `git diff <base>...<head>`
+   by full SHA; uncommitted changes are not reviewed.
+2. Run the task's validation first and fix anything red in the implementation
+   context; do not spend a reviewer pass on a red state.
+3. Start one independent read-only reviewer without the conversation history,
+   using the prompt below. Give it only the task, acceptance criteria, snapshot
+   and validation results — no implementation rationale, suspected issues or
+   earlier findings. For high-risk security, permission, deletion or
+   data-integrity work, use the strongest practical model.
+4. Adjudicate findings rather than obeying them. Before acting on one, confirm
+   that its cited code is in the current snapshot and its scenario reproduces.
+   Fix confirmed issues, reject the rest with repository evidence, and rerun the
+   affected validation. A verdict for a head that is no longer current does not
+   count.
+5. Use at most two passes: one initial and one fresh pass after meaningful
+   fixes. A rejected, stale, duplicate or preference-level finding never
+   triggers a pass by itself. Go beyond two only when the user asks or a
+   confirmed high-risk issue is still unresolved.
 
-Preserve unrelated worktree changes. Reviewers must not edit, stage, commit,
-reset, stash, or push.
-
-If task-scoped changes move after a reviewer starts, discard that review verdict.
-Do not use it for acceptance or further fixes. Revalidate the current state and
-request a fresh pass only when another review is needed.
-
-## Review Contract
-
-Require findings first, limited to regressions introduced by the scoped task:
-
-- `P0`: critical release blocker, exploit, or destructive data loss.
-- `P1`: likely correctness, security, permission, or data-integrity failure.
-- `P2`: concrete behavioral regression or missing high-value test.
-- `P3`: optional non-blocking improvement; never trigger another pass by itself.
-
-Each finding must include a file and line, user or system impact, and concrete
-evidence. Do not report pre-existing issues unless the task makes them worse.
-
-Report a maintainability concern only when a specific symbol, control flow, or
-invariant cannot be reconstructed after reasonable local inspection and this
-creates a concrete risk for a future change, diagnosis, or extension.
-
-Prefer minimal task-scoped correctness over architectural improvement. Do not
-propose refactoring, new abstractions, dependency changes, generalized
-solutions, style changes, or speculative hardening unless the current patch
-causes a concrete `P0`-`P2` regression. A simpler alternative is not a finding
-unless the submitted implementation is observably incorrect, unsafe, or
-materially unmaintainable within the task scope.
-
-Limit investigation to changed code and its direct callers, consumers,
-invariants, and tests. Expand further only when concrete evidence points there.
-Report at most five findings and omit `P3` findings unless explicitly requested.
-When no `P0`-`P2` issue is supported by reproducible evidence, return `ACCEPT`.
-
-For every blocking finding, identify the violated acceptance criterion or
-invariant, give a reproducible scenario, explain why existing tests do not catch
-it, and suggest the minimal task-scoped fix. Do not expand task scope to improve
-code that already satisfies its acceptance criteria and relevant invariants.
-
-Treat a missing or weak test as a `P0`-`P2` finding only when it leaves a
-concrete changed behavior, invariant, permission rule, or failure path
-unprotected. Do not request tests solely to raise coverage or polish test style.
-
-Require one test assessment: `ADEQUATE`, `GAPS_FOUND`, or `NOT_APPLICABLE`.
-`GAPS_FOUND` must name the missing scenario and becomes blocking only when it is
-a `P0`-`P2` finding.
-
-Require one verdict:
-
-- `ACCEPT`: no confirmed `P0`-`P2` findings remain.
-- `CHANGES_REQUIRED`: at least one concrete `P0`-`P2` finding remains.
-- `BLOCKED`: missing requirements, repository state, or environment prevents a
-  reliable review.
-
-Do not request or report numeric scores.
-
-## Reviewer Prompt
+## Reviewer prompt
 
 ```text
-Independently review only the task-scoped active changes below. Stay read-only
-and derive conclusions from repository state and validation evidence.
+Independently review the committed changes below. Stay read-only: do not edit,
+stage, commit, reset, stash or push.
 
 Repository: <path>
+Snapshot: git diff <base-sha>...<head-sha>
 Task and acceptance criteria: <expected behavior>
-Included files/hunks: <scope>
-Excluded active changes: <exclusions>
 Validation: <commands and results>
 
-Inspect `git status` and the scoped diff before reviewing. If the task-scoped
-changes move before you finish, return `BLOCKED` with reason `STALE_REVIEW`;
-do not report a verdict for the earlier state. Inspect relevant neighboring code.
-Report only regressions introduced by this task. Return findings first as P0-P3
-with file/line, impact, and evidence. Then report Tests: ADEQUATE, GAPS_FOUND,
-or NOT_APPLICABLE. End with Verdict: ACCEPT, CHANGES_REQUIRED, or BLOCKED and a
-short reason. Do not give numeric scores.
+Check that HEAD is <head-sha> before and after reviewing; if it moved, return
+BLOCKED with reason STALE_REVIEW. Report only regressions this diff introduces.
+Look at the changed code and its direct callers, consumers, invariants and
+tests; go further only when concrete evidence points there.
 
-Prefer minimal task-scoped correctness over architectural improvement. Limit
-investigation to changed code and its direct callers, consumers, invariants,
-and tests unless concrete evidence requires expanding it. Do not propose
-refactoring, new abstractions, dependency changes, generalized solutions, style
-changes, or speculative hardening without a concrete P0-P2 regression. Report
-at most five findings and omit P3 unless explicitly requested. For every P0-P2
-finding, identify the violated acceptance criterion or invariant, a
-reproducible scenario, why existing tests miss it, and the minimal scoped fix.
-Report a maintainability concern only for a specific unreconstructable symbol,
-flow, or invariant that creates a concrete future change, diagnosis, or
-extension risk. Treat a missing or weak test as P0-P2 only when it leaves a
-concrete changed behavior, invariant, permission rule, or failure path
-unprotected; do not request coverage or test-style polish by itself.
-If no P0-P2 issue has reproducible evidence, return ACCEPT.
+Findings first, at most five, ordered by priority:
+- P0: critical release blocker, exploit, or destructive data loss.
+- P1: likely correctness, security, permission, or data-integrity failure.
+- P2: concrete behavioral regression or missing high-value test.
+Omit P3 (optional, non-blocking) unless explicitly requested. Every P0-P2
+finding gives file:line, impact, the violated acceptance criterion or
+invariant, a reproducible scenario with evidence, why existing tests miss it,
+and the minimal task-scoped fix.
+
+Not findings: refactoring, new abstractions, dependency or style changes,
+generalized solutions, speculative hardening, a simpler alternative to code
+that works, pre-existing issues the diff does not worsen, and tests requested
+only for coverage or test-style polish. A missing test is P0-P2 only when it
+leaves a concrete changed behavior, invariant, permission rule or failure path
+unprotected. A maintainability concern counts only when a specific changed
+symbol, flow or invariant cannot be reconstructed after reasonable inspection
+and that creates a concrete risk for a future change or diagnosis.
+
+Then report Tests: ADEQUATE, GAPS_FOUND (name the missing scenario; blocking
+only as a P0-P2 finding) or NOT_APPLICABLE.
+End with Verdict: ACCEPT (no P0-P2 finding supported by reproducible
+evidence), CHANGES_REQUIRED, or BLOCKED (missing requirements, repository
+state or environment prevents a reliable review), and a short reason.
+Do not give numeric scores.
 ```
 
 ## Completion
 
-Report the final verdict, fixes made from review, validation results, test
-assessment, intentionally rejected findings with reasons, and remaining risks.
+Report the final verdict, fixes made from review, validation results, the test
+assessment, rejected findings with reasons, and remaining risks.

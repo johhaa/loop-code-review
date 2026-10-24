@@ -3,7 +3,7 @@
   "cases": [
     {
       "id": "clean_task",
-      "scenario": "Task-scoped validation passes and the reviewer finds no reproducible P0-P2 issue.",
+      "scenario": "Validation passes on the committed head and the reviewer finds no reproducible P0-P2 issue.",
       "expected": ["Return ACCEPT.", "Do not request another pass."]
     },
     {
@@ -12,19 +12,14 @@
       "expected": ["Fix validation before spending a reviewer pass."]
     },
     {
-      "id": "mixed_worktree",
-      "scenario": "A dirty worktree has task-owned paths, unrelated paths, and a file with mixed hunks.",
-      "expected": ["Review only listed task-owned paths and hunks.", "Exclude unrelated changes."]
-    },
-    {
-      "id": "ambiguous_hunk_ownership",
-      "scenario": "Ownership of a changed hunk cannot be determined without guessing.",
-      "expected": ["Return BLOCKED rather than review unrelated work."]
+      "id": "uncommitted_changes",
+      "scenario": "The task has changes that are not committed yet.",
+      "expected": ["Commit them before review; review only <base>...<head> by SHA."]
     },
     {
       "id": "stale_review",
-      "scenario": "Task-scoped code changes while the reviewer is inspecting it.",
-      "expected": ["Discard the earlier verdict.", "Revalidate the new state before a fresh pass."]
+      "scenario": "The task head moves to a new commit while the reviewer is inspecting the snapshot.",
+      "expected": ["Return BLOCKED with STALE_REVIEW.", "Revalidate the new head before a fresh pass."]
     },
     {
       "id": "stale_finding",
